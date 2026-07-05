@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cloud Storage - Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      margin: 0;
+      padding: 20px;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+    h1 {
+      color: #333;
+    }
+    #logoutBtn {
+      background: #e53935;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .upload-box {
+      background: white;
+      padding: 20px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    .upload-box input[type="file"] {
+      margin-right: 10px;
+    }
+    .upload-box button {
+      background: #4285F4;
+      color: white;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    table {
+      width: 100%;
+      background: white;
+      border-radius: 10px;
+      overflow: hidden;
+      border-collapse: collapse;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+    th, td {
+      text-align: left;
+      padding: 12px 16px;
+      border-bottom: 1px solid #eee;
+    }
+    th {
+      background: #fafafa;
+    }
+    .action-btn {
+      margin-right: 6px;
+      padding: 4px 10px;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      color: white;
+    }
+    .download-btn { background: #34a853; }
+    .delete-btn { background: #e53935; }
+    #status {
+      margin-top: 10px;
+      color: #555;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>☁️ My Files</h1>
+    <button id="logoutBtn" onclick="logout()">Logout</button>
+  </header>
+
+  <div class="upload-box">
+    <input type="file" id="fileInput" />
+    <button onclick="uploadFile()">Upload</button>
+    <div id="status"></div>
+  </div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>Size</th>
+        <th>Last Modified</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody id="fileList">
+      <tr><td colspan="4">Loading files...</td></tr>
+    </tbody>
+  </table>
+
+  <script>
+    const API_BASE = "http://localhost:5000/api/files";
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      window.location.href = "/login.html";
+    }
+
+    function logout() {
+      localStorage.removeItem("token");
+      window.location.href = "/login.html";
+    }
+
+    function formatSize(bytes) {
+      if (bytes < 1024) return bytes + " B";
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+      return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+    }
+
+    async function loadFiles() {
+      const res = await fetch(API_BASE, {
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (res.status === 401) {
+        logout();
+        return;
+      }
+      const data = await res.json();
+      const tbody = document.getElementById("fileList");
+      tbody.innerHTML = "";
+
+      if (!data.files || data.files.length === 0) {
+        tbody.innerHTML = "<tr><td colspan='4'>No files yet. Upload something!</td></tr>";
+        return;
+      }
+
+      data.files.forEach(file => {
+        const displayName = file.key.split("/").pop();
+        const row = document.createElement("tr");
+        row.innerHTML = `
+          <td>${displayName}</td>
+          <td>${formatSize(file.size)}</td>
+          <td>${new Date(file.lastModified).toLocaleString()}</td>
+          <td>
+            <button class="action-btn download-btn" onclick="downloadFile('${encodeURIComponent(file.key)}')">Download</button>
+            <button class="action-btn delete-btn" onclick="deleteFile('${encodeURIComponent(file.key)}')">Delete</button>
+          </td>
+        `;
+        tbody.appendChild(row);
+      });
+    }
+
+    async function uploadFile() {
+      const input = document.getElementById("fileInput");
+      const status = document.getElementById("status");
+      if (!input.files.length) {
+        status.textContent = "Please choose a file first.";
+        return;
+      }
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+
+      status.textContent = "Uploading...";
+      const res = await fetch(`${API_BASE}/upload`, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token },
+        body: formData
+      });
+
+      if (res.ok) {
+        status.textContent = "Upload successful!";
+        input.value = "";
+        loadFiles();
+      } else {
+        status.textContent = "Upload failed.";
+      }
+    }
+
+    async function downloadFile(encodedKey) {
+      const res = await fetch(`${API_BASE}/download/${encodedKey}`, {
+        headers: { Authorization: "Bearer " + token }
+      });
+      const data = await res.json();
+      window.open(data.url, "_blank");
+    }
+
+    async function deleteFile(encodedKey) {
+      if (!confirm("Delete this file?")) return;
+      const res = await fetch(`${API_BASE}/${encodedKey}`, {
+        method: "DELETE",
+        headers: { Authorization: "Bearer " + token }
+      });
+      if (res.ok) {
+        loadFiles();
+      } else {
+        alert("Delete failed.");
+      }
+    }
+
+    loadFiles();
+  </script>
+</body>
+</html>

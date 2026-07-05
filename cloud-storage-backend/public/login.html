@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Cloud Storage - Login</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f4f6f8;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      margin: 0;
+    }
+    .login-box {
+      background: white;
+      padding: 40px;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+      text-align: center;
+    }
+    h1 {
+      color: #333;
+    }
+    .google-btn {
+      background: #4285F4;
+      color: white;
+      padding: 12px 24px;
+      border: none;
+      border-radius: 6px;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 20px;
+    }
+    .google-btn:hover {
+      background: #357ae8;
+    }
+  </style>
+</head>
+<body>
+  <div class="login-box">
+    <h1>☁️ Cloud Storage</h1>
+    <p>Sign in to access your files</p>
+    <button class="google-btn" onclick="loginWithGoogle()">Sign in with Google</button>
+  </div>
+
+  <script>
+    function loginWithGoogle() {
+      window.location.href = "http://localhost:5000/auth/google";
+    }
+
+    // If redirected back with a token in the URL, save it and go to dashboard
+    window.onload = function () {
+      const hash = window.location.hash;
+      if (hash.startsWith("#token=")) {
+        const token = hash.replace("#token=", "");
+        localStorage.setItem("token", token);
+        window.location.href = "/dashboard.html";
+      }
+    };
+  </script>
+</body>
+</html>
